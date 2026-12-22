@@ -20,38 +20,37 @@ export async function GET(req: Request) {
     }
 
     // 3. Generate signed URLs for private documents
+    const getSignedUrl = async (path?: string | null) => {
+      if (!path) return '';
+      const { data } = await supabaseAdmin.storage
+        .from('brs-india')
+        .createSignedUrl(path, 3600); // 1 hour validity
+      return data?.signedUrl || '';
+    };
+
     const processedMembers = await Promise.all(
       (members || []).map(async (member) => {
-        let photographSignedUrl = '';
-        let signatureSignedUrl = '';
-        let receiptSignedUrl = '';
-
-        if (member.photograph_url) {
-          const { data: signedPhoto } = await supabaseAdmin.storage
-            .from('brs-india')
-            .createSignedUrl(member.photograph_url, 3600); // 1 hour validity
-          if (signedPhoto) photographSignedUrl = signedPhoto.signedUrl;
-        }
-
-        if (member.signature_url) {
-          const { data: signedSig } = await supabaseAdmin.storage
-            .from('brs-india')
-            .createSignedUrl(member.signature_url, 3600);
-          if (signedSig) signatureSignedUrl = signedSig.signedUrl;
-        }
-
-        if (member.receipt_url) {
-          const { data: signedRec } = await supabaseAdmin.storage
-            .from('brs-india')
-            .createSignedUrl(member.receipt_url, 3600);
-          if (signedRec) receiptSignedUrl = signedRec.signedUrl;
-        }
+        const [
+          photographSignedUrl,
+          signatureSignedUrl,
+          receiptSignedUrl,
+          councilRef1SignedUrl,
+          councilRef2SignedUrl,
+        ] = await Promise.all([
+          getSignedUrl(member.photograph_url),
+          getSignedUrl(member.signature_url),
+          getSignedUrl(member.receipt_url),
+          getSignedUrl(member.council_reference1_url),
+          getSignedUrl(member.council_reference2_url),
+        ]);
 
         return {
           ...member,
           photograph_signed_url: photographSignedUrl,
           signature_signed_url: signatureSignedUrl,
           receipt_signed_url: receiptSignedUrl,
+          council_reference1_signed_url: councilRef1SignedUrl,
+          council_reference2_signed_url: councilRef2SignedUrl,
         };
       })
     );

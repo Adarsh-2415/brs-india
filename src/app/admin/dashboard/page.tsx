@@ -470,6 +470,8 @@ export default function AdminDashboard() {
       "Membership Type",
       "Amount Paid",
       "Academic Degree",
+      "Year PhD Awarded",
+      "Industrial Experience (Years)",
       "Present Affiliation",
       "Past Affiliations",
       "Publications / Patents",
@@ -482,7 +484,9 @@ export default function AdminDashboard() {
       "Country",
       "Photograph Path Reference",
       "Signature Path Reference",
-      "Receipt Path Reference"
+      "Receipt Path Reference",
+      "Council Ref 1 Path",
+      "Council Ref 2 Path"
     ];
 
     // Data mapper
@@ -496,6 +500,8 @@ export default function AdminDashboard() {
       m.membership_type || "",
       m.amount ? `INR ${m.amount}` : "",
       m.academic_degree || "",
+      m.phd_year || "",
+      m.industrial_experience ? `${m.industrial_experience} Years` : "",
       m.present_affiliation || "",
       m.past_affiliations || "",
       m.publications || "",
@@ -508,7 +514,9 @@ export default function AdminDashboard() {
       m.country || "",
       m.photograph_url || "",
       m.signature_url || "",
-      m.receipt_url || ""
+      m.receipt_url || "",
+      m.council_reference1_url || "",
+      m.council_reference2_url || ""
     ]);
 
     // Build styled XML/HTML document representing an Excel Workbook
@@ -886,7 +894,6 @@ export default function AdminDashboard() {
                   <div>
                     <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest block">Total Admissions</span>
                     <p className="text-3xl font-black text-white mt-1.5 leading-none">{members.length}</p>
-                    <span className="text-[9px] font-bold text-[#8EB69B] block mt-1">Pending review & verification</span>
                   </div>
                 </div>
               </motion.div>
@@ -2084,8 +2091,8 @@ export default function AdminDashboard() {
                       return Object.entries(selectedMember)
                         .filter(([key, val]) => !systemKeys.includes(key) && val !== null && val !== undefined && val !== "")
                         .map(([key, val]: [string, any]) => {
-                          const label = formatLabel(key);
-                          const valueString = val.toString();
+                          const label = key === "industrial_experience" ? "Industrial Experience" : formatLabel(key);
+                          const valueString = key === "industrial_experience" ? `${val.toString()} Years` : val.toString();
 
                           if (isLongText(val)) {
                             return (

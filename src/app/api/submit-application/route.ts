@@ -55,7 +55,8 @@ export async function POST(req: Request) {
     const pastAffiliations = formData.get('pastAffiliations') as string || '';
     const publications = formData.get('publications') as string || '';
     const statement = formData.get('statement') as string || '';
-    const phdYear = formData.get('phdYear') as string || '';
+    const phdYear = (formData.get('phdYear') as string || '').trim();
+    const industrialExperience = (formData.get('industrialExperience') as string || '').trim();
 
     // Extract files
     const photographFile = formData.get('photograph') as File | null;
@@ -181,7 +182,11 @@ export async function POST(req: Request) {
       }
       
       if (!allowedExts.includes(fileExt)) {
-        const allowedText = fieldName === 'Payment Receipt' ? 'JPG, JPEG, PNG, WEBP, and PDF' : 'JPG, JPEG, PNG, and WEBP';
+        const allowedText = fieldName === 'Payment Receipt'
+          ? 'JPG, JPEG, PNG, WEBP, and PDF'
+          : fieldName.includes('Council Reference')
+            ? 'PDF'
+            : 'JPG, JPEG, PNG, and WEBP';
         return `Only ${allowedText} files are allowed.`;
       }
       
@@ -223,44 +228,45 @@ export async function POST(req: Request) {
     );
     if (receiptErr) return NextResponse.json({ error: receiptErr }, { status: 400 });
 
-    const isLifeMember = membershipTypeDropdown.includes('Life Member');
-    if (isLifeMember) {
-      if (!councilRef1File || councilRef1File.size === 0) {
-        return NextResponse.json({ error: "Council Reference Document 1 is required for Life Membership." }, { status: 400 });
-      }
-      if (!councilRef2File || councilRef2File.size === 0) {
-        return NextResponse.json({ error: "Council Reference Document 2 is required for Life Membership." }, { status: 400 });
-      }
-    }
+    const isLifeIndividual = membershipTypeDropdown.includes('Life Member (Individual)');
+    const isLifeOrg = membershipTypeDropdown.includes('Life Member (Organization)');
 
-    // Council Reference 1 validation (Max 2MB, PDF only)
+    // Council Reference 1 validation (Optional, Max 2MB, PDF only if uploaded)
     if (councilRef1File && councilRef1File.size > 0) {
       const ref1Err = validateFile(councilRef1File, ['pdf'], ['application/pdf'], 2 * 1024 * 1024, 'Council Reference Document 1');
       if (ref1Err) return NextResponse.json({ error: ref1Err }, { status: 400 });
     }
 
-    // Council Reference 2 validation (Max 2MB, PDF only)
+    // Council Reference 2 validation (Optional, Max 2MB, PDF only if uploaded)
     if (councilRef2File && councilRef2File.size > 0) {
       const ref2Err = validateFile(councilRef2File, ['pdf'], ['application/pdf'], 2 * 1024 * 1024, 'Council Reference Document 2');
       if (ref2Err) return NextResponse.json({ error: ref2Err }, { status: 400 });
     }
 
-    // Academic Degree & PhD Year validation for Life Membership
+    // Academic Degree & PhD Year validation (Life Member Individual ONLY)
     const isPhdDegree = academicDegree.toLowerCase().includes('ph');
-    if (isLifeMember && !isPhdDegree) {
-      return NextResponse.json({ error: "Only Ph.D holders are eligible for Life Membership." }, { status: 400 });
+    if (isLifeIndividual && !isPhdDegree) {
+      return NextResponse.json({ error: "Only Ph.D holders are eligible for Life Member (Individual)." }, { status: 400 });
     }
-    if (isPhdDegree && isLifeMember) {
-      if (!phdYear || phdYear.trim() === '') {
-        return NextResponse.json({ error: "Year PhD Awarded is required for Life Membership PhD holders." }, { status: 400 });
+    if (isPhdDegree && isLifeIndividual) {
+      if (!phdYear) {
+        return NextResponse.json({ error: "Year PhD Awarded is required for Life Member (Individual) PhD holders." }, { status: 400 });
       }
-      const phdYearNum = parseInt(phdYear.trim(), 10);
+      const phdYearNum = parseInt(phdYear, 10);
       const currentYear = new Date().getFullYear();
       if (isNaN(phdYearNum) || phdYearNum < 1950 || phdYearNum > currentYear) {
         return NextResponse.json({ error: `Please enter a valid PhD Awarded Year (1950 to ${currentYear}).` }, { status: 400 });
       }
-      if ((currentYear - phdYearNum) < 10) {
-        return NextResponse.json({ error: `Minimum 10+ years of post-PhD experience (PhD awarded on or before ${currentYear - 10}) is required for Life Membership.` }, { status: 400 });
+      if ((currentYear - phdYearNum) < 5) {
+        return NextResponse.json({ error: `Minimum 5+ years of post-PhD experience (PhD awarded on or before ${currentYear - 5}) is required for Life Member (Individual).` }, { status: 400 });
+      }
+    }
+
+    // Industrial Experience validation (Optional for Life Member Organization)
+    if (isLifeOrg && industrialExperience !== '') {
+      const expNum = Number(industrialExperience);
+      if (isNaN(expNum) || expNum < 0 || expNum > 80) {
+        return NextResponse.json({ error: "Please enter valid years of industrial experience (0 to 80)." }, { status: 400 });
       }
     }
 
@@ -344,7 +350,8 @@ export async function POST(req: Request) {
           receipt_url: receiptUrl,
           council_reference1_url: councilReference1Url,
           council_reference2_url: councilReference2Url,
-          phd_year: phdYear
+          phd_year: isLifeIndividual ? phdYear : '',
+          industrial_experience: isLifeOrg ? industrialExperience : ''
         }
       ])
       .select('*')
@@ -414,7 +421,8 @@ export async function POST(req: Request) {
     const safeAmount = escapeHtml(amount);
     const safeStatement = escapeHtml(statement);
 
-    const safePhdYear = escapeHtml(phdYear);
+    const safePhdYear = escapeHtml(isLifeIndividual ? phdYear : '');
+    const safeIndustrialExp = escapeHtml(isLifeOrg ? industrialExperience : '');
 
     const adminEmailPayload: any = {
       from: 'BRS Admissions <forms.futuresoft@gmail.com>',
@@ -427,13 +435,14 @@ export async function POST(req: Request) {
         <p><strong>Email:</strong> ${safeEmail}</p>
         <p><strong>Contact Number:</strong> ${safeContact}</p>
         <p><strong>Present Affiliation:</strong> ${safeAffiliation}</p>
-        <p><strong>Academic Degree:</strong> ${safeDegree} (PhD Awarded Year: ${safePhdYear})</p>
+        <p><strong>Academic Degree:</strong> ${safeDegree}${safePhdYear ? ` (PhD Awarded Year: ${safePhdYear})` : ''}</p>
+        ${safeIndustrialExp ? `<p><strong>Industrial Experience:</strong> ${safeIndustrialExp} Years</p>` : ''}
         <p><strong>Selected Tier:</strong> ${safeType}</p>
         <p><strong>Amount Paid:</strong> ₹${safeAmount} (Includes 18% GST)</p>
         <hr />
         <h3>Statement of Intent:</h3>
         <p>${safeStatement}</p>
-        ${councilRef1File ? '<p><em>📌 Council Reference Documents attached to this email.</em></p>' : ''}
+        ${(councilRef1File || councilRef2File) ? '<p><em>📌 Council Reference Document(s) attached to this email.</em></p>' : ''}
       `,
       attachments: []
     };
