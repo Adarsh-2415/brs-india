@@ -56,7 +56,6 @@ export async function POST(req: Request) {
     const publications = formData.get('publications') as string || '';
     const statement = formData.get('statement') as string || '';
     const phdYear = (formData.get('phdYear') as string || '').trim();
-    const industrialExperience = (formData.get('industrialExperience') as string || '').trim();
 
     // Extract files
     const photographFile = formData.get('photograph') as File | null;
@@ -125,7 +124,10 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Membership type is required." }, { status: 400 });
     }
 
-    if (!academicDegree || academicDegree.trim() === '') {
+    const isLifeIndividual = membershipTypeDropdown.includes('Life Member (Individual)');
+    const isLifeOrg = membershipTypeDropdown.includes('Life Member (Organization)');
+
+    if (!isLifeOrg && (!academicDegree || academicDegree.trim() === '')) {
       return NextResponse.json({ error: "Academic degree is required." }, { status: 400 });
     }
 
@@ -228,9 +230,6 @@ export async function POST(req: Request) {
     );
     if (receiptErr) return NextResponse.json({ error: receiptErr }, { status: 400 });
 
-    const isLifeIndividual = membershipTypeDropdown.includes('Life Member (Individual)');
-    const isLifeOrg = membershipTypeDropdown.includes('Life Member (Organization)');
-
     // Council Reference 1 validation (Optional, Max 2MB, PDF only if uploaded)
     if (councilRef1File && councilRef1File.size > 0) {
       const ref1Err = validateFile(councilRef1File, ['pdf'], ['application/pdf'], 2 * 1024 * 1024, 'Council Reference Document 1');
@@ -259,14 +258,6 @@ export async function POST(req: Request) {
       }
       if ((currentYear - phdYearNum) < 5) {
         return NextResponse.json({ error: `Minimum 5+ years of post-PhD experience (PhD awarded on or before ${currentYear - 5}) is required for Life Member (Individual).` }, { status: 400 });
-      }
-    }
-
-    // Industrial Experience validation (Optional for Life Member Organization)
-    if (isLifeOrg && industrialExperience !== '') {
-      const expNum = Number(industrialExperience);
-      if (isNaN(expNum) || expNum < 0 || expNum > 80) {
-        return NextResponse.json({ error: "Please enter valid years of industrial experience (0 to 80)." }, { status: 400 });
       }
     }
 
@@ -340,7 +331,7 @@ export async function POST(req: Request) {
           country,
           membership_type: membershipTypeDropdown,
           amount,
-          academic_degree: academicDegree,
+          academic_degree: isLifeOrg ? '' : academicDegree,
           present_affiliation: presentAffiliation,
           past_affiliations: pastAffiliations,
           publications,
@@ -351,7 +342,7 @@ export async function POST(req: Request) {
           council_reference1_url: councilReference1Url,
           council_reference2_url: councilReference2Url,
           phd_year: isLifeIndividual ? phdYear : '',
-          industrial_experience: isLifeOrg ? industrialExperience : ''
+          industrial_experience: ''
         }
       ])
       .select('*')
@@ -416,13 +407,12 @@ export async function POST(req: Request) {
     const safeEmail = escapeHtml(email);
     const safeContact = escapeHtml(contactNumber);
     const safeAffiliation = escapeHtml(presentAffiliation);
-    const safeDegree = escapeHtml(academicDegree);
+    const safeDegree = escapeHtml(isLifeOrg ? '' : academicDegree);
     const safeType = escapeHtml(membershipTypeDropdown);
     const safeAmount = escapeHtml(amount);
     const safeStatement = escapeHtml(statement);
 
     const safePhdYear = escapeHtml(isLifeIndividual ? phdYear : '');
-    const safeIndustrialExp = escapeHtml(isLifeOrg ? industrialExperience : '');
 
     const adminEmailPayload: any = {
       from: 'BRS Admissions <forms.futuresoft@gmail.com>',
@@ -435,8 +425,7 @@ export async function POST(req: Request) {
         <p><strong>Email:</strong> ${safeEmail}</p>
         <p><strong>Contact Number:</strong> ${safeContact}</p>
         <p><strong>Present Affiliation:</strong> ${safeAffiliation}</p>
-        <p><strong>Academic Degree:</strong> ${safeDegree}${safePhdYear ? ` (PhD Awarded Year: ${safePhdYear})` : ''}</p>
-        ${safeIndustrialExp ? `<p><strong>Industrial Experience:</strong> ${safeIndustrialExp} Years</p>` : ''}
+        ${safeDegree ? `<p><strong>Academic Degree:</strong> ${safeDegree}${safePhdYear ? ` (PhD Awarded Year: ${safePhdYear})` : ''}</p>` : ''}
         <p><strong>Selected Tier:</strong> ${safeType}</p>
         <p><strong>Amount Paid:</strong> ₹${safeAmount} (Includes 18% GST)</p>
         <hr />

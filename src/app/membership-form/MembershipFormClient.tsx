@@ -78,7 +78,6 @@ export default function MembershipFormClient() {
     councilRef1: null as File | null,
     councilRef2: null as File | null,
     phdYear: "",
-    industrialExperience: "",
     // Step 2
     academicDegree: "",
     presentAffiliation: "",
@@ -186,11 +185,13 @@ export default function MembershipFormClient() {
     const isLifeIndividual = selectedType === "life-individual";
     const isLifeOrg = selectedType === "life-org";
 
-    // Academic Degree
-    if (!formData.academicDegree || formData.academicDegree.trim() === "") {
-      newErrors.academicDegree = "Academic degree is required.";
-    } else if (isLifeIndividual && !formData.academicDegree.toLowerCase().includes("ph")) {
-      newErrors.academicDegree = "Only Ph.D holders are eligible for Life Member (Individual).";
+    // Academic Degree (Not applicable for Life Member Organization)
+    if (!isLifeOrg) {
+      if (!formData.academicDegree || formData.academicDegree.trim() === "") {
+        newErrors.academicDegree = "Academic degree is required.";
+      } else if (isLifeIndividual && !formData.academicDegree.toLowerCase().includes("ph")) {
+        newErrors.academicDegree = "Only Ph.D holders are eligible for Life Member (Individual).";
+      }
     }
 
     // PhD Award Year & Experience Validation (ONLY for Life Member Individual + Ph.D Degree)
@@ -206,14 +207,6 @@ export default function MembershipFormClient() {
         } else if ((currentYear - phdYearNum) < 5) {
           newErrors.phdYear = `Minimum 5+ years of post-PhD experience (PhD awarded on or before ${currentYear - 5}) is required for Life Member (Individual) eligibility.`;
         }
-      }
-    }
-
-    // Industrial Experience Validation (Optional for Life Member Organization)
-    if (isLifeOrg && formData.industrialExperience && formData.industrialExperience.trim() !== "") {
-      const expNum = Number(formData.industrialExperience.trim());
-      if (isNaN(expNum) || expNum < 0 || expNum > 80) {
-        newErrors.industrialExperience = "Please enter valid years of industrial experience (0 to 80).";
       }
     }
 
@@ -290,7 +283,7 @@ export default function MembershipFormClient() {
         ...prev,
         membershipTypeDropdown: dropdownValue,
         ...(selectedType !== "life-individual" ? { phdYear: "" } : {}),
-        ...(selectedType !== "life-org" ? { industrialExperience: "" } : {}),
+        ...(selectedType === "life-org" ? { academicDegree: "" } : {}),
       }));
       setErrors(prev => {
         const copy = { ...prev };
@@ -298,7 +291,6 @@ export default function MembershipFormClient() {
         delete copy.councilRef1;
         delete copy.councilRef2;
         delete copy.phdYear;
-        delete copy.industrialExperience;
         delete copy.academicDegree;
         return copy;
       });
@@ -470,7 +462,7 @@ export default function MembershipFormClient() {
         const submitData = new FormData();
         Object.entries(formData).forEach(([key, value]) => {
           if (key === "phdYear" && selectedType !== "life-individual") return;
-          if (key === "industrialExperience" && selectedType !== "life-org") return;
+          if (key === "academicDegree" && selectedType === "life-org") return;
           if (value instanceof File) {
             submitData.append(key, value);
           } else if (value !== null && value !== undefined) {
@@ -907,117 +899,90 @@ export default function MembershipFormClient() {
                       transition={{ duration: 0.25 }}
                       className="space-y-10"
                     >
-                      {/* Last Academic Degree Field */}
-                      <div className="space-y-3">
-                        <div className="flex items-center justify-between">
-                          <h3 className="text-sm font-bold text-brs-900">Last Academic Degree <span className="text-red-500">*</span></h3>
-                          {selectedType === "life-individual" && (
-                            <span className="text-[11px] font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200">
-                              Ph.D Mandatory for Life Member (Individual)
-                            </span>
+                      {/* Last Academic Degree Field (Hidden for Life Member Organization) */}
+                      {selectedType !== "life-org" && (
+                        <div className="space-y-3">
+                          <div className="flex items-center justify-between">
+                            <h3 className="text-sm font-bold text-brs-900">Last Academic Degree <span className="text-red-500">*</span></h3>
+                            {selectedType === "life-individual" && (
+                              <span className="text-[11px] font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200">
+                                Ph.D Mandatory for Life Member (Individual)
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex flex-wrap items-center gap-4 sm:gap-6">
+                            <label className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+                              <input 
+                                type="radio" 
+                                name="academicDegree" 
+                                value="Ph.D" 
+                                onChange={handleInputChange} 
+                                checked={formData.academicDegree === 'Ph.D'} 
+                                className="accent-brs-600" 
+                              />
+                              <span className="font-medium text-slate-900">Ph.D</span>
+                            </label>
+                            <label className={`flex items-center gap-2 text-sm ${selectedType === "life-individual" ? 'text-slate-400 opacity-60 cursor-not-allowed select-none' : 'text-slate-700 cursor-pointer'}`}>
+                              <input 
+                                type="radio" 
+                                name="academicDegree" 
+                                value="Masters" 
+                                onChange={handleInputChange} 
+                                checked={formData.academicDegree === 'Masters'} 
+                                disabled={selectedType === "life-individual"}
+                                className="accent-brs-600 disabled:opacity-50" 
+                              />
+                              <span>Masters</span>
+                              {selectedType === "life-individual" && (
+                                <span className="text-[10px] text-slate-400 italic">(Unavailable for Life Member Individual)</span>
+                              )}
+                            </label>
+                            <label className={`flex items-center gap-2 text-sm ${selectedType === "life-individual" ? 'text-slate-400 opacity-60 cursor-not-allowed select-none' : 'text-slate-700 cursor-pointer'}`}>
+                              <input 
+                                type="radio" 
+                                name="academicDegree" 
+                                value="Undergraduate" 
+                                onChange={handleInputChange} 
+                                checked={formData.academicDegree === 'Undergraduate'} 
+                                disabled={selectedType === "life-individual"}
+                                className="accent-brs-600 disabled:opacity-50" 
+                              />
+                              <span>Undergraduate</span>
+                              {selectedType === "life-individual" && (
+                                <span className="text-[10px] text-slate-400 italic">(Unavailable for Life Member Individual)</span>
+                              )}
+                            </label>
+                          </div>
+                          {errors.academicDegree && <p className="text-red-500 text-xs mt-1 font-semibold">{errors.academicDegree}</p>}
+
+                          {/* Year PhD Awarded Field & Eligibility Guidance Box (Shown ONLY for Life Member Individual when Ph.D is selected) */}
+                          {((formData.academicDegree || '').toLowerCase().includes('ph')) && selectedType === "life-individual" && (
+                            <div className="space-y-3 pt-2">
+                              <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl flex items-start gap-3">
+                                <AlertCircle className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
+                                <p className="text-xs sm:text-sm text-amber-900 font-medium leading-relaxed">
+                                  <strong>Eligibility Guidance:</strong> Kindly note that a minimum of 5+ years of experience post-PhD completion is required for Life Member (Individual) eligibility.
+                                </p>
+                              </div>
+
+                              <div className="space-y-1">
+                                <h3 className="text-sm font-bold text-brs-900">
+                                  Year PhD Awarded (YYYY) <span className="text-red-500">*</span>
+                                </h3>
+                                <input 
+                                  type="number" 
+                                  name="phdYear"
+                                  placeholder="e.g. 2018"
+                                  value={formData.phdYear}
+                                  onChange={handleInputChange}
+                                  className={`w-full sm:w-1/2 bg-white border rounded-xl px-4 h-12 sm:h-14 text-sm sm:text-base focus:ring-2 focus:ring-brs-600 focus:border-brs-600 outline-none transition-all duration-200 ${errors.phdYear ? 'border-red-500 ring-1 ring-red-500' : 'border-slate-300'}`}
+                                />
+                                {errors.phdYear && <p className="text-red-500 text-xs mt-1 font-semibold">{errors.phdYear}</p>}
+                              </div>
+                            </div>
                           )}
                         </div>
-                        <div className="flex flex-wrap items-center gap-4 sm:gap-6">
-                          <label className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
-                            <input 
-                              type="radio" 
-                              name="academicDegree" 
-                              value="Ph.D" 
-                              onChange={handleInputChange} 
-                              checked={formData.academicDegree === 'Ph.D'} 
-                              className="accent-brs-600" 
-                            />
-                            <span className="font-medium text-slate-900">Ph.D</span>
-                          </label>
-                          <label className={`flex items-center gap-2 text-sm ${selectedType === "life-individual" ? 'text-slate-400 opacity-60 cursor-not-allowed select-none' : 'text-slate-700 cursor-pointer'}`}>
-                            <input 
-                              type="radio" 
-                              name="academicDegree" 
-                              value="Masters" 
-                              onChange={handleInputChange} 
-                              checked={formData.academicDegree === 'Masters'} 
-                              disabled={selectedType === "life-individual"}
-                              className="accent-brs-600 disabled:opacity-50" 
-                            />
-                            <span>Masters</span>
-                            {selectedType === "life-individual" && (
-                              <span className="text-[10px] text-slate-400 italic">(Unavailable for Life Member Individual)</span>
-                            )}
-                          </label>
-                          <label className={`flex items-center gap-2 text-sm ${selectedType === "life-individual" ? 'text-slate-400 opacity-60 cursor-not-allowed select-none' : 'text-slate-700 cursor-pointer'}`}>
-                            <input 
-                              type="radio" 
-                              name="academicDegree" 
-                              value="Undergraduate" 
-                              onChange={handleInputChange} 
-                              checked={formData.academicDegree === 'Undergraduate'} 
-                              disabled={selectedType === "life-individual"}
-                              className="accent-brs-600 disabled:opacity-50" 
-                            />
-                            <span>Undergraduate</span>
-                            {selectedType === "life-individual" && (
-                              <span className="text-[10px] text-slate-400 italic">(Unavailable for Life Member Individual)</span>
-                            )}
-                          </label>
-                        </div>
-                        {errors.academicDegree && <p className="text-red-500 text-xs mt-1 font-semibold">{errors.academicDegree}</p>}
-
-                        {/* Year PhD Awarded Field & Eligibility Guidance Box (Shown ONLY for Life Member Individual when Ph.D is selected) */}
-                        {((formData.academicDegree || '').toLowerCase().includes('ph')) && selectedType === "life-individual" && (
-                          <div className="space-y-3 pt-2">
-                            <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl flex items-start gap-3">
-                              <AlertCircle className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
-                              <p className="text-xs sm:text-sm text-amber-900 font-medium leading-relaxed">
-                                <strong>Eligibility Guidance:</strong> Kindly note that a minimum of 5+ years of experience post-PhD completion is required for Life Member (Individual) eligibility.
-                              </p>
-                            </div>
-
-                            <div className="space-y-1">
-                              <h3 className="text-sm font-bold text-brs-900">
-                                Year PhD Awarded (YYYY) <span className="text-red-500">*</span>
-                              </h3>
-                              <input 
-                                type="number" 
-                                name="phdYear"
-                                placeholder="e.g. 2018"
-                                value={formData.phdYear}
-                                onChange={handleInputChange}
-                                className={`w-full sm:w-1/2 bg-white border rounded-xl px-4 h-12 sm:h-14 text-sm sm:text-base focus:ring-2 focus:ring-brs-600 focus:border-brs-600 outline-none transition-all duration-200 ${errors.phdYear ? 'border-red-500 ring-1 ring-red-500' : 'border-slate-300'}`}
-                              />
-                              {errors.phdYear && <p className="text-red-500 text-xs mt-1 font-semibold">{errors.phdYear}</p>}
-                            </div>
-                          </div>
-                        )}
-
-                        {/* Years of Industrial Experience Field (Shown ONLY for Life Member Organization, Optional) */}
-                        {selectedType === "life-org" && (
-                          <div className="space-y-3 pt-2">
-                            <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl flex items-start gap-3">
-                              <AlertCircle className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
-                              <p className="text-xs sm:text-sm text-amber-900 font-medium leading-relaxed">
-                                <strong>Eligibility Guidance:</strong> Kindly note that 10+ years of industrial experience is applicable for Life Member (Organization) applicants (optional field).
-                              </p>
-                            </div>
-
-                            <div className="space-y-1">
-                              <h3 className="text-sm font-bold text-brs-900">
-                                Years of Industrial Experience <span className="text-slate-400 font-normal text-xs">(Optional)</span>
-                              </h3>
-                              <input 
-                                type="number" 
-                                name="industrialExperience"
-                                min={0}
-                                max={80}
-                                placeholder="e.g. 12"
-                                value={formData.industrialExperience}
-                                onChange={handleInputChange}
-                                className={`w-full sm:w-1/2 bg-white border rounded-xl px-4 h-12 sm:h-14 text-sm sm:text-base focus:ring-2 focus:ring-brs-600 focus:border-brs-600 outline-none transition-all duration-200 ${errors.industrialExperience ? 'border-red-500 ring-1 ring-red-500' : 'border-slate-300'}`}
-                              />
-                              {errors.industrialExperience && <p className="text-red-500 text-xs mt-1 font-semibold">{errors.industrialExperience}</p>}
-                            </div>
-                          </div>
-                        )}
-                      </div>
+                      )}
 
                       {/* Present Affiliation Field */}
                       <div className="space-y-1">

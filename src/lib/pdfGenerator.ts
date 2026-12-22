@@ -391,7 +391,7 @@ export async function generateMembershipPDF(params: PDFParams): Promise<Buffer> 
       const phdYearText = application.phd_year || application.phdYear;
       const industrialExpText = application.industrial_experience || application.industrialExperience;
       const academicRows: [string, string][] = [
-        ['Academic Degree', application.academic_degree + (phdYearText ? ` (PhD Awarded: ${phdYearText})` : '')],
+        ...(application.academic_degree ? [['Academic Degree', application.academic_degree + (phdYearText ? ` (PhD Awarded: ${phdYearText})` : '')] as [string, string]] : []),
         ...(phdYearText ? [['Year PhD Awarded', String(phdYearText)] as [string, string]] : []),
         ...(industrialExpText ? [['Industrial Experience', `${industrialExpText} Years`] as [string, string]] : []),
         ['Present Affiliation / Institution', application.present_affiliation],
