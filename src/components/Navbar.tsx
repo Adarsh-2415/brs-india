@@ -80,7 +80,7 @@ export default function Navbar() {
                 BRS India
               </span>
               <span className="hidden sm:block text-[10.5px] text-brs-400/70 font-medium tracking-wider uppercase">
-                Battery Research Society
+                Battery Research Society of India
               </span>
             </div>
           </Link>
