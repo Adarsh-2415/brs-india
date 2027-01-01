@@ -107,9 +107,17 @@ export default function Home() {
                     repeat: Infinity, 
                     ease: "easeInOut" 
                   }}
-                  className="inline-block ml-2 bg-gradient-to-b from-[#FF9933] via-white to-[#138808] bg-clip-text text-transparent drop-shadow-[0_0_15px_rgba(255,255,255,0.2)]"
+                  className="inline-block ml-1 whitespace-nowrap"
                 >
-                  <span className="text-[1.15em] font-black">I</span>ndia
+                  <span className="bg-gradient-to-r from-brs-100 via-brs-300 to-brs-100 bg-clip-text text-transparent">
+                    (of{" "}
+                  </span>
+                  <span className="bg-gradient-to-b from-[#FF9933] via-white to-[#138808] bg-clip-text text-transparent drop-shadow-[0_0_15px_rgba(255,255,255,0.2)]">
+                    <span className="text-[1.15em] font-black">I</span>ndia
+                  </span>
+                  <span className="bg-gradient-to-r from-brs-100 via-brs-300 to-brs-100 bg-clip-text text-transparent">
+                    )
+                  </span>
                 </motion.span>
               </motion.h1>
 
